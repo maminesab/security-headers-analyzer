@@ -1,0 +1,20 @@
+# Scan of a target YOU own using a scope file committed to the repository.
+# Define SECURITY_TARGET_URL as a scoped CI/CD variable (not hard-coded).
+# Merge-request pipelines should point at STAGING; scheduled pipelines may scan production.
+security_headers:
+  stage: test
+  image: python:3.12-slim
+  variables:
+    PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  script:
+    - pip install https://github.com/maminesab/security-headers-analyzer/archive/refs/tags/v0.3.0.tar.gz
+    - security-headers-analyzer scan "$SECURITY_TARGET_URL" --scope scope.yaml -f json -o report.json --fail-on high
+    - security-headers-analyzer scan "$SECURITY_TARGET_URL" --scope scope.yaml -f sarif -o report.sarif --fail-on none
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths: [report.json, report.sarif]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'

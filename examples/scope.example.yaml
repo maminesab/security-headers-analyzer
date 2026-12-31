@@ -1,0 +1,11 @@
+# Scope file: who authorised which hosts. Use with:  --scope scope.yaml
+# When a scope file is given, --authorized is not required, but EVERY request (initial target,
+# redirect hops, the HTTP probe and extra routes) must match an entry.
+targets:
+  - host: app.example.com          # exact host
+    owner: security@example.com    # required: who authorised this target
+    profile: web                   # optional default profile (can be overridden with --profile)
+    note: production, weekly scan
+  - host: "*.staging.example.com"  # subdomains only; does NOT match staging.example.com itself
+    owner: devops@example.com
+    profile: internal

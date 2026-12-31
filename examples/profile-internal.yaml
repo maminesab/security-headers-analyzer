@@ -1,0 +1,13 @@
+# Custom policy profile. Use with:  --profile-file examples/profile-internal.yaml
+# Profiles only change how findings are ANALYSED. They can never change what the scanner may
+# connect to: unknown keys (for example allow_private) are rejected.
+name: internal-strict
+description: Internal apps behind the VPN, with a stricter nosniff expectation
+hsts_min_max_age: 2592000          # 30 days (default is 15552000 = 180 days)
+cookie_checks: true
+not_applicable:                    # rules that do not apply to this kind of application
+  - PERMISSIONS_POLICY_MISSING
+  - HSTS_NO_INCLUDE_SUBDOMAINS
+severity_overrides:                # rule id -> critical | high | medium | low | info
+  XCTO_MISSING: high
+  CSP_MISSING: low
