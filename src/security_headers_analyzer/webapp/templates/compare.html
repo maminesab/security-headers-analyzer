@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Compare reports{% endblock %}
+{% block content %}
+<h1>Compare reports</h1>
+<form method="get" action="/compare" class="filters">
+<label>Target<select name="target" data-autosubmit><option value="">Choose a target</option>{% for t in targets %}<option value="{{ t.code }}"{% if target and target.code == t.code %} selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></label>
+<noscript><button class="btn">Choose</button></noscript>
+</form>
+{% if target %}
+{% if options|length < 2 and not error %}<section class="card"><p class="none">{{ target.name }} needs at least two completed scans before there is something to compare.</p></section>
+{% else %}
+<form method="get" action="/compare" class="filters">
+<input type="hidden" name="target" value="{{ target.code }}">
+{% for name, label, chosen in [('before', 'Earlier report', before), ('after', 'Later report', after)] %}
+<label>{{ label }}<select name="{{ name }}">
+{% if chosen and chosen.id not in options|map(attribute='id')|list %}<option value="{{ chosen.report_id }}" selected>{{ chosen.created_at|when }}</option>{% endif %}
+{% for r in options %}<option value="{{ r.report_id }}"{% if chosen and chosen.id == r.id %} selected{% endif %}>{{ r.created_at|when('%Y-%m-%d %H:%M:%S') }} · {{ r.verdict }} · {{ r.n_fail }} failed</option>{% endfor %}
+</select></label>{% endfor %}
+<button class="btn primary">Compare</button>
+</form>
+{% endif %}
+{% elif not targets %}<p class="none">No targets yet.</p>{% endif %}
+{% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+{% if comparison %}
+<div class="versus">
+{% for label, r in [('Earlier', before), ('Later', after)] %}
+<section class="card"><p class="hint">{{ label }}</p><p>{{ m.verdict(r) }} {{ r.created_at|when('%Y-%m-%d %H:%M:%S') }}</p><p><a class="code" href="/reports/{{ r.report_id }}">{{ r.report_id }}</a></p><p class="hint">{{ r.n_fail }} failed checks · {{ r.profile|capitalize }} profile, fails at {{ r.fail_on }}</p></section>
+{% endfor %}
+</div>
+{% if before.profile != after.profile or before.fail_on != after.fail_on %}<p class="notice">The target's profile or threshold changed between these scans, so some differences may come from the settings and not from the site.</p>{% endif %}
+{% for items, label, empty in [(comparison.new, 'New problems', 'No new problems.'), (comparison.resolved, 'Resolved', 'Nothing was resolved.'), (comparison.unchanged, 'Still failing', 'Nothing failed in both scans.')] %}
+<section class="card"><h2>{{ label }} ({{ items|length }})</h2>
+{% for f in items %}{{ m.finding(f) }}{% else %}<p class="none">{{ empty }}</p>{% endfor %}</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

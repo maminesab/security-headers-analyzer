@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<h1>Reports</h1>
+{% for e in errors %}<p class="notice bad" role="alert">{{ e }}</p>{% endfor %}
+<form method="get" action="/reports" class="filters">
+{% macro pick(name, label, options) %}<label>{{ label }}<select name="{{ name }}"><option value="">Any</option>{% for value, text in options %}<option value="{{ value }}"{% if chosen[name] == value %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>{% endmacro %}
+<label>From<input type="date" name="since" value="{{ chosen.since }}"></label>
+<label>To<input type="date" name="until" value="{{ chosen.until }}"></label>
+<label>Search<input type="search" name="q" value="{{ chosen.q }}" placeholder="Name, host or report ID"></label>
+<label>Target<select name="target"><option value="">Any</option>{% for t in targets %}<option value="{{ t.code }}"{% if chosen.target == t.code %} selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></label>
+{{ pick('verdict', 'Result', [('PASS', 'Pass'), ('FAIL', 'Fail')]) }}
+{{ pick('status', 'Status', statuses|map('pair')|list) }}
+{{ pick('trigger', 'Started by', triggers.items()|list) }}
+<button class="btn">Filter</button>{% if filtered %}<a class="btn" href="/reports">Clear</a>{% endif %}
+</form>
+<section class="card" id="live-reports" data-live="{{ 'busy' if reports|selectattr('status', 'in', open_statuses)|list else 'idle' }}">
+{% if reports %}<p class="hint">{{ total }} report{{ '' if total == 1 else 's' }}</p>{{ m.report_table(reports) }}{{ m.pagination(pager) }}
+{% else %}<p class="none">{{ 'No reports match these filters.' if filtered or total else 'Nothing scanned yet.' }}</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}{{ report.report_id }}{% endblock %}
+{% block content %}
+{% set url = '/reports/' ~ report.report_id %}
+{% set busy = report.status in open_statuses %}
+<div id="live-report"{% if busy %} data-live="busy"{% endif %}>
+<div class="head"><div><h1>{{ report.target_name }} {{ m.verdict(report) }}</h1>
+<p class="sub"><code>{{ report.report_id }}</code> · <a href="/targets/{{ report.target_code }}">Target {{ report.target_code }}</a></p></div>
+<div class="actions">
+{% if report.status == 'queued' and can_operate %}{{ m.post(url ~ '/cancel', 'Cancel scan') }}{% endif %}
+{% if can_operate and not busy and target and not target.archived %}{{ m.post('/targets/' ~ report.target_code ~ '/run', 'Scan again', 'primary') }}{% endif %}
+</div></div>
+{% if busy %}
+<section class="card empty"><h2>{{ 'Waiting to start' if report.status == 'queued' else 'Scanning' }}</h2><p>{{ "No scan worker is running. The scan starts as soon as one does." if no_worker else "This page updates by itself when the scan is done." }}</p><noscript><p><a href="{{ url }}">Reload</a></p></noscript></section>
+{% elif report.status == 'failed' %}
+<section class="card"><h2>The scan could not be completed</h2><p><code>{{ report.error }}</code></p><p class="hint">This says nothing about the site's configuration, so there is no PASS or FAIL.</p></section>
+{% elif report.status == 'cancelled' %}
+<section class="card"><h2>This scan was cancelled</h2>{% if report.error %}<p>{{ report.error|capfirst }}.</p>{% endif %}</section>
+{% elif not result %}
+<section class="card"><h2>The stored result is missing</h2><p>Only the summary of this scan is available.</p></section>
+{% endif %}
+{% if result %}
+<div class="tiles">
+<div class="tile"><span>Failed checks</span><strong>{{ report.n_fail }}</strong><small>{{ report.n_critical }} critical, {{ report.n_high }} high, {{ report.n_medium }} medium, {{ report.n_low }} low, {{ report.n_info }} info</small></div>
+<div class="tile"><span>Passed checks</span><strong>{{ report.n_pass }}</strong><small>{{ findings.not_applicable|length }} not applicable, {{ findings.not_assessed|length }} not assessed</small></div>
+<div class="tile"><span>Since the previous scan</span>
+{% if previous %}<strong>{{ previous[1].new|length }} new</strong><small>{{ previous[1].resolved|length }} resolved · <a href="/compare?before={{ previous[0].report_id }}&amp;after={{ report.report_id }}">Compare</a></small>
+{% else %}<strong>–</strong><small>nothing earlier to compare with</small>{% endif %}</div>
+</div>
+<section class="card">
+<h2>Export</h2>
+<div class="actions left">{% for fmt in export_formats %}<a class="btn small" href="{{ url }}/export/{{ fmt }}" download>{{ {'md': 'Markdown'}.get(fmt, fmt|upper) }}</a>{% endfor %}</div>
+</section>
+<section class="card">
+<h2>Failed checks</h2>
+{% for f in findings.fail %}{{ m.finding(f) }}{% else %}<p class="none">No failed checks.</p>{% endfor %}
+</section>
+<section class="card">
+<h2>Other checks</h2>
+{% for key, label in [('pass', 'Passed'), ('not_assessed', 'Not assessed'), ('not_applicable', 'Not applicable')] %}
+{% if findings[key] %}<details><summary>{{ label }} ({{ findings[key]|length }})</summary><div class="scroll"><table><tbody>
+{% for f in findings[key] %}<tr><td><code>{{ f.rule_id }}</code></td><td>{{ f.note or f.title }}</td></tr>{% endfor %}
+</tbody></table></div></details>{% endif %}
+{% endfor %}
+</section>
+{% if result.routes %}
+<section class="card"><h2>Pages requested</h2><div class="scroll"><table><thead><tr><th>Path</th><th>Answer</th></tr></thead><tbody>
+{% for r in result.routes %}<tr><td><code>{{ r.route }}</code></td><td>{{ r.error or ('HTTP ' ~ r.status_code ~ ' ' ~ r.content_type) }}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+{% endif %}
+<section class="card"><h2>Scan details</h2><dl>
+<dt>Started by</dt><dd>{{ triggers[report.trigger] }}{% if report.schedule_code %} ({{ report.schedule_code }}){% endif %}</dd>
+<dt>Created</dt><dd>{{ report.created_at|when('%Y-%m-%d %H:%M:%S') }}</dd>
+{% if report.duration_seconds is not none %}<dt>Duration</dt><dd>{{ report.duration_seconds }} s</dd>{% endif %}
+{% if report.final_url %}<dt>Final URL</dt><dd><code>{{ report.final_url }}</code> (HTTP {{ report.http_status }})</dd>{% endif %}
+{% if report.requests_made is not none %}<dt>Requests</dt><dd>{{ report.requests_made }}</dd>{% endif %}
+<dt>Judged with</dt><dd>{{ report.profile|capitalize }} profile, fails at {{ report.fail_on }}</dd>
+</dl></section>
+</div>
+{% endblock %}

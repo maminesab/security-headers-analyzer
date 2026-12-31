@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ code }}{% endblock %}
+{% block content %}
+<h1>{{ {404: 'Not found', 403: 'Not allowed', 503: 'Temporarily unavailable', 405: 'Not supported', 409: 'Not possible right now', 421: 'Wrong address'}.get(code, 'Error') }}</h1>
+<p>{{ message }}</p>
+<p><a class="btn" href="/">Go to the dashboard</a></p>
+{% endblock %}

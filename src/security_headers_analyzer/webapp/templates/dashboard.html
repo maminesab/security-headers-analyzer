@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="head"><h1>Dashboard</h1>{% if can_operate %}<div class="actions"><a class="btn" href="/schedules/new">New schedule</a><a class="btn primary" href="/targets/new">Add target</a></div>{% endif %}</div>
+{% if no_worker %}<p class="notice bad" role="alert">No scan worker is running. Scans and schedules wait until one is started.</p>{% endif %}
+{% if not n_targets %}
+<section class="card empty">
+<h2>Add your first target</h2>
+<p>A target is a site you own or have written permission to assess. Once it is registered you can scan it now or on a schedule.</p>
+{% if can_operate %}<p><a class="btn primary" href="/targets/new">Add target</a></p>{% endif %}
+</section>
+{% else %}
+<div id="live-dashboard" data-live="{{ 'busy' if counts.queued else 'idle' }}">
+<div class="tiles">
+<a class="tile" href="/targets"><span>Targets failing</span><strong>{{ failing }}</strong><small>by their latest scan</small></a>
+<a class="tile" href="/targets"><span>Targets passing</span><strong>{{ passing }}</strong><small>{{ unscanned }} not scanned yet</small></a>
+<a class="tile" href="/schedules"><span>Active schedules</span><strong>{{ counts.schedules }}</strong><small>{{ ('next ' ~ upcoming[0].next_run_at|when) if upcoming else 'none planned' }}</small></a>
+<a class="tile" href="/reports"><span>Reports, last 7 days</span><strong>{{ counts.reports_recent }}</strong><small>{{ counts.queued }} queued or running</small></a>
+</div>
+<div class="cols">
+<section class="card">
+<div class="head"><h2>Target status</h2>{% if n_targets > rows|length %}<a href="/targets">All {{ n_targets }} targets</a>{% endif %}</div>
+<div class="scroll"><table>
+<thead><tr><th>Result</th><th>Target</th><th class="num">Failed checks</th><th>Last scan</th></tr></thead>
+<tbody>{% for t, r in rows %}
+<tr><td>{{ m.verdict(r) }}</td><td><a href="/targets/{{ t.code }}">{{ t.name }}</a><small>{{ t.host }}</small></td>
+<td class="num">{{ r.n_fail if r else '–' }}</td>
+<td class="nowrap">{% if r %}<a href="/reports/{{ r.report_id }}">{{ r.created_at|when }}</a>{% else %}–{% endif %}</td></tr>
+{% endfor %}</tbody></table></div>
+</section>
+<section class="card">
+<h2>Results per day</h2>
+<p class="hint">Completed reports, last {{ days|length }} days (UTC)</p>
+{% if has_history %}
+<p class="legend"><span class="key s-pass"></span>Pass <span class="key s-fail"></span>Fail</p>
+{{ chart }}
+<details><summary>Show as a table</summary><table><thead><tr><th>Day</th><th class="num">Pass</th><th class="num">Fail</th></tr></thead><tbody>
+{% for d, p, f in days %}<tr><td>{{ d.isoformat() }}</td><td class="num">{{ p }}</td><td class="num">{{ f }}</td></tr>{% endfor %}
+</tbody></table></details>
+{% else %}<p class="none">No completed reports in this period.</p>{% endif %}
+</section>
+</div>
+<section class="card">
+<div class="head"><h2>Recent reports</h2><a href="/reports">All reports</a></div>
+{% if recent %}{{ m.report_table(recent) }}{% else %}<p class="none">Nothing scanned yet. Open a target and choose “Scan now”.</p>{% endif %}
+</section>
+<section class="card">
+<div class="head"><h2>Next scheduled scans</h2><a href="/schedules">All schedules</a></div>
+{% if upcoming %}<div class="scroll"><table><thead><tr><th>Next run</th><th>Target</th><th>Schedule</th></tr></thead><tbody>
+{% for s in upcoming %}<tr><td class="nowrap">{{ s.next_run_at|when }}</td><td><a href="/targets/{{ s.target_code }}">{{ s.target_code }}</a></td><td>{{ s.description }}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="none">No scans are scheduled.</p>{% endif %}
+</section>
+</div>
+{% endif %}
+{% endblock %}

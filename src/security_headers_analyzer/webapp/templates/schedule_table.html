@@ -1,0 +1,15 @@
+{# expects: schedules, m, archived_codes #}
+<div class="scroll"><table>
+<thead><tr><th>Status</th><th>Schedule</th><th>Target</th><th>Next run</th><th>Last report</th><th class="num">Runs</th><th></th></tr></thead>
+<tbody>{% for s in schedules %}
+<tr><td><span class="badge {{ 'on' if s.status == 'active' else 'warn' if s.status == 'missed' else 'muted' }}">{{ {'active': 'On', 'disabled': 'Off', 'completed': 'Finished', 'missed': 'Missed'}[s.status] }}</span></td>
+<td>{{ s.description }}<small>{{ s.code }}</small></td>
+<td><a href="/targets/{{ s.target_code }}">{{ s.target_code }}</a></td>
+<td class="nowrap">{{ s.next_run_at|when }}</td>
+<td class="nowrap">{% if s.last_report_id %}<a href="/reports/{{ s.last_report_id }}">{{ s.last_run_at|when }}</a>{% else %}–{% endif %}</td>
+<td class="num">{{ s.runs_created }}</td>
+<td class="nowrap">{% if can_operate %}
+{% if s.status == 'active' %}{{ m.post('/schedules/' ~ s.code ~ '/disable', 'Turn off', 'small') }}
+{% elif s.status == 'disabled' and s.target_code not in archived_codes %}{{ m.post('/schedules/' ~ s.code ~ '/enable', 'Turn on', 'small') }}{% endif %}
+{{ m.post('/schedules/' ~ s.code ~ '/delete', 'Delete', 'small danger', 'Delete schedule ' ~ s.code ~ '? Its reports are kept.') }}{% endif %}</td></tr>
+{% endfor %}</tbody></table></div>

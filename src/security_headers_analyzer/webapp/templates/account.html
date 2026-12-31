@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Your account{% endblock %}
+{% block content %}
+<h1>Your account</h1>
+{% if user.must_change_password %}<p class="notice">Choose your own password to continue.</p>{% endif %}
+<section class="card"><dl><dt>User name</dt><dd>{{ user.username }}</dd><dt>Role</dt><dd>{{ user.role|capitalize }}</dd></dl></section>
+<form method="post" action="/account" class="card form">
+<h2>Change password</h2>
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+{{ m.input({}, errors, 'current', 'Current password', type='password', attrs={'required': true, 'autocomplete': 'current-password', 'maxlength': 200}) }}
+{{ m.input({}, errors, 'new', 'New password', type='password', hint='At least 12 characters.', attrs={'required': true, 'autocomplete': 'new-password', 'minlength': 12, 'maxlength': 200}) }}
+{{ m.input({}, errors, 'repeat', 'New password again', type='password', attrs={'required': true, 'autocomplete': 'new-password', 'maxlength': 200}) }}
+<button class="btn primary">Change password</button>
+</form>
+{% endblock %}

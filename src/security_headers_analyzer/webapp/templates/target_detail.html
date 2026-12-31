@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}{{ target.name }}{% endblock %}
+{% block content %}
+{% set base = '/targets/' ~ target.code %}
+<div class="head"><div><h1>{{ target.name }}</h1><p class="sub"><code>{{ target.code }}</code> · <a href="{{ target.url }}" rel="noopener noreferrer">{{ target.url }}</a></p></div>
+<div class="actions">
+{% if target.archived %}<span class="badge muted">Archived</span>{% if can_operate %}{{ m.post(base ~ '/restore', 'Restore') }}{% endif %}
+
+{% elif can_operate %}
+<a class="btn" href="{{ base }}/edit">Edit</a>
+{{ m.post(base ~ '/archive', 'Archive', '', 'Archive this target? Its schedules are turned off. Reports are kept.') }}
+<a class="btn" href="/schedules/new?target={{ target.code }}">Schedule scans</a>
+{{ m.post(base ~ '/run', 'Scan now', 'primary') }}
+{% endif %}</div></div>
+<div id="live-target" data-live="{{ 'busy' if busy else 'idle' }}">
+<div class="cols">
+<section class="card">
+<div class="head"><h2>Failed checks per scan</h2>{{ m.verdict(latest) }}</div>
+{% if history %}
+<p class="hint">Last {{ history|length }} completed scan{{ '' if history|length == 1 else 's' }}. Select a column to open its report.</p>
+{{ chart }}
+<details><summary>Show as a table</summary><table><thead><tr><th>Scan</th><th>Result</th><th class="num">Failed checks</th></tr></thead><tbody>
+{% for r in history|reverse %}<tr><td><a href="/reports/{{ r.report_id }}">{{ r.created_at|when }}</a></td><td>{{ r.verdict }}</td><td class="num">{{ r.n_fail }}</td></tr>{% endfor %}
+</tbody></table></details>
+{% else %}<p class="none">No completed scans yet.</p>{% endif %}
+</section>
+<section class="card">
+<h2>Settings</h2>
+<dl>
+<dt>Owner</dt><dd>{{ target.owner }}</dd>
+<dt>Authorised</dt><dd>{{ target.authorised_at|when }} by {{ target.authorised_by }}</dd>
+<dt>Environment</dt><dd>{{ target.environment|capitalize }}</dd>
+<dt>Profile</dt><dd>{{ target.profile|capitalize }}</dd>
+<dt>Fails at</dt><dd>{{ target.fail_on|capitalize }}{{ '' if target.fail_on in ('none', 'critical') else ' or above' }}</dd>
+<dt>Allowed hosts</dt><dd>{% for h in target.scope_hosts %}<code>{{ h }}</code> {% endfor %}</dd>
+<dt>Extra pages</dt><dd>{% for r in target.routes %}<code>{{ r }}</code> {% else %}None{% endfor %}</dd>
+<dt>Requests</dt><dd>At most {{ target.max_requests }}, {{ '%g'|format(target.delay) }} s apart</dd>
+{% if target.allow_private %}<dt>Network</dt><dd>Private addresses allowed</dd>{% endif %}
+{% if target.notes %}<dt>Notes</dt><dd class="pre">{{ target.notes }}</dd>{% endif %}
+</dl>
+</section>
+</div>
+<section class="card">
+<div class="head"><h2>Scan history</h2><div class="actions">{% if history|length > 1 %}<a href="/compare?target={{ target.code }}">Compare reports</a>{% endif %}{% if total > reports|length %}<a href="/reports?target={{ target.code }}">All {{ total }} reports</a>{% endif %}</div></div>
+{% if reports %}{{ m.report_table(reports, show_target=false) }}{% else %}<p class="none">Nothing scanned yet.</p>{% endif %}
+</section>
+<section class="card">
+<h2>Schedules</h2>
+{% set archived_codes = [target.code] if target.archived else [] %}
+{% if schedules %}{% include "schedule_table.html" %}{% else %}<p class="none">This target has no schedules.</p>{% endif %}
+</section>
+</div>
+{% endblock %}

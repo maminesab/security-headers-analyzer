@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}{{ 'Edit ' ~ target.name if target else 'Add target' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Edit ' ~ target.name if target else 'Add target' }}</h1>
+{% if errors %}<p class="notice bad" role="alert">Nothing was saved. Please correct the marked fields.</p>{% endif %}
+<form method="post" action="{{ '/targets/' ~ target.code ~ '/edit' if target else '/targets' }}" class="card form">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<fieldset><legend>What to scan</legend>
+{{ m.input(v, errors, 'name', 'Name', attrs={'required': true, 'maxlength': 80}) }}
+{% if target %}
+<div class="field"><span class="label">URL</span><code>{{ target.url }}</code><p class="hint">The URL is part of the authorisation record and cannot change. Add a new target to scan another site.</p></div>
+{% else %}
+{{ m.input(v, errors, 'url', 'URL', type='url', attrs={'required': true, 'placeholder': 'https://app.example.com/', 'maxlength': 500}) }}
+{% endif %}
+{{ m.textarea(v, errors, 'extra_hosts', 'Other hosts it may redirect to', 'One host per line, for example www.example.com. Redirects to any other host are refused.') }}
+{{ m.textarea(v, errors, 'routes', 'More pages to check', 'One path per line, for example /login. At most 10.') }}
+</fieldset>
+<fieldset><legend>Authorisation</legend>
+{{ m.input(v, errors, 'owner', 'Owner', hint='Who owns or authorised this target: an e-mail address or a name.', attrs={'required': true, 'maxlength': 200}) }}
+{{ m.check(v, errors, 'authorised', 'I own the added hosts or have written permission to assess them (needed only when you add hosts)' if target else 'I own this target or have written permission to assess it') }}
+</fieldset>
+<fieldset><legend>How to judge it</legend>
+<div class="row">
+{{ m.select(v, errors, 'environment', 'Environment', environments|map('pair')|list) }}
+{{ m.select(v, errors, 'fail_on', 'FAIL at this severity or above', fail_on_choices|map('pair')|list) }}
+</div>
+<div class="field"><label for="profile">Profile</label>
+<select id="profile" name="profile"{{ m.described(errors, 'profile') }}>{% for p in profiles %}<option value="{{ p.name }}"{% if v.get('profile') == p.name %} selected{% endif %}>{{ p.name|capitalize }}: {{ p.description }}</option>{% endfor %}</select>{{ m.error(errors, 'profile') }}</div>
+</fieldset>
+<fieldset><legend>Requests</legend>
+<div class="row">
+{{ m.input(v, errors, 'max_requests', 'Most requests per scan', type='number', attrs={'min': 1, 'max': 100}) }}
+{{ m.input(v, errors, 'delay', 'Seconds between requests', type='number', attrs={'min': 0, 'max': 10, 'step': 'any'}) }}
+</div>
+{{ m.check(v, errors, 'probe_404', 'Also check the error page (requests one random missing path)') }}
+{{ m.check(v, errors, 'check_http_redirect', 'Also check that http:// redirects to https://') }}
+{% if caps.allow_private_targets and not target %}{{ m.check(v, errors, 'allow_private', 'This target is on a private network') }}{% else %}{{ m.error(errors, 'allow_private') }}{% endif %}
+</fieldset>
+<fieldset><legend>Notes</legend>{{ m.textarea(v, errors, 'notes', 'Notes (optional)') }}</fieldset>
+<div class="actions"><button class="btn primary">{{ 'Save changes' if target else 'Add target' }}</button><a class="btn" href="{{ '/targets/' ~ target.code if target else '/targets' }}">Cancel</a></div>
+</form>
+{% endblock %}

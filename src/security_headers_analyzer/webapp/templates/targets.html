@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Targets{% endblock %}
+{% block content %}
+<div class="head"><h1>Targets</h1><div class="actions">
+{% if archived %}<a class="btn" href="/targets">Hide archived</a>{% else %}<a class="btn" href="/targets?archived=1">Show archived</a>{% endif %}
+{% if can_operate %}<a class="btn primary" href="/targets/new">Add target</a>{% endif %}</div></div>
+<section class="card">
+{% if targets %}
+<div class="scroll"><table>
+<thead><tr><th>Latest result</th><th>Target</th><th>Environment</th><th>Owner</th><th>Fails at</th><th>Last scan</th><th></th></tr></thead>
+<tbody>{% for t in targets %}{% set r = latest.get(t.code) %}
+<tr><td>{{ m.verdict(r) }}</td>
+<td><a href="/targets/{{ t.code }}">{{ t.name }}</a><small>{{ t.code }} · {{ t.host }}</small></td>
+<td>{{ t.environment|capitalize }}</td><td>{{ t.owner }}</td><td>{{ t.fail_on|capitalize }}</td>
+<td class="nowrap">{% if r %}<a href="/reports/{{ r.report_id }}">{{ r.created_at|when }}</a>{% else %}–{% endif %}</td>
+<td>{% if t.archived %}<span class="badge muted">Archived</span>{% elif can_operate %}{{ m.post('/targets/' ~ t.code ~ '/run', 'Scan now', 'small') }}{% endif %}</td></tr>
+{% endfor %}</tbody></table></div>
+{% else %}<p class="none">No targets yet.</p>{% endif %}
+</section>
+{% endblock %}

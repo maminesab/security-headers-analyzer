@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Schedules{% endblock %}
+{% block content %}
+<div class="head"><h1>Schedules</h1>{% if can_operate %}<div class="actions"><a class="btn primary" href="/schedules/new">New schedule</a></div>{% endif %}</div>
+<section class="card">
+{% set archived_codes = targets.values()|selectattr('archived')|map(attribute='code')|list %}
+{% if schedules %}{% include "schedule_table.html" %}{% else %}<p class="none">No scans are scheduled.</p>{% endif %}
+</section>
+<p class="hint">Schedules need a running scan worker. A run that is more than 15 minutes late is skipped.</p>
+{% endblock %}

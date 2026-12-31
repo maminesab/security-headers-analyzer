@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<h1>Users</h1>
+{% if errors.get('user') %}<p class="notice bad" role="alert">{{ errors.user }}</p>{% endif %}
+<section class="card"><div class="scroll"><table>
+<thead><tr><th>User name</th><th>Role</th><th>Last sign-in</th><th>Reset password</th><th></th></tr></thead>
+<tbody>{% for u in users %}<tr>
+<td>{{ u.username }}{% if u.disabled %} <span class="badge muted">Disabled</span>{% endif %}{% if u.must_change_password %}<small>must choose a password</small>{% endif %}</td>
+<td><form method="post" action="/users/{{ u.username }}/role" class="line"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><select name="role" aria-label="Role of {{ u.username }}">{% for r in roles %}<option value="{{ r }}"{% if r == u.role %} selected{% endif %}>{{ r|capitalize }}</option>{% endfor %}</select><button class="btn small">Set</button></form></td>
+<td class="nowrap">{{ u.last_login_at|when }}</td>
+<td>{% if u.username != user.username %}<form method="post" action="/users/{{ u.username }}/password" class="line"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="password" name="password" aria-label="New password for {{ u.username }}" placeholder="Temporary password" autocomplete="new-password" minlength="12" maxlength="200" required><button class="btn small">Reset</button></form>{% else %}<a href="/account">Change yours</a>{% endif %}</td>
+<td>{% if u.disabled %}{{ m.post('/users/' ~ u.username ~ '/enable', 'Enable', 'small') }}{% else %}{{ m.post('/users/' ~ u.username ~ '/disable', 'Disable', 'small danger', 'Disable ' ~ u.username ~ '? They are signed out at once.') }}{% endif %}</td>
+</tr>{% endfor %}</tbody></table></div></section>
+<form method="post" action="/users" class="card form">
+<h2>Add a user</h2>
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<div class="row">
+{{ m.input(v, errors, 'username', 'User name', attrs={'required': true, 'autocomplete': 'off', 'maxlength': 64}) }}
+{{ m.select(v, errors, 'role', 'Role', roles|map('pair')|list) }}
+</div>
+{{ m.input(v, errors, 'password', 'Temporary password', type='password', hint='At least 12 characters. The user has to replace it when they first sign in.', attrs={'required': true, 'autocomplete': 'new-password', 'minlength': 12, 'maxlength': 200}) }}
+<p class="hint">Viewers read reports. Operators also manage targets and schedules and start scans. Admins also manage users and see the audit log.</p>
+<button class="btn primary">Add user</button>
+</form>
+{% endblock %}

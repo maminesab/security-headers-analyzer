@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<h1>Audit log</h1>
+<section class="card">
+{% if entries %}<p class="hint">{{ total }} entr{{ 'y' if total == 1 else 'ies' }}, newest first</p>
+<div class="scroll"><table><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Subject</th><th>Detail</th></tr></thead><tbody>
+{% for e in entries %}<tr><td class="nowrap">{{ e.at|when('%Y-%m-%d %H:%M:%S') }}</td><td>{{ e.actor }}</td><td class="nowrap">{{ e.action }}</td><td class="nowrap"><code>{{ e.subject }}</code></td><td>{{ e.detail }}</td></tr>{% endfor %}
+</tbody></table></div>{{ m.pagination(pager) }}
+{% else %}<p class="none">Nothing recorded yet.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} · Security Headers Analyzer</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/app.css?v={{ assets }}">
+<script src="/static/app.js?v={{ assets }}" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/">Security Headers <span>Registry</span></a>
+    {% if user %}
+    <nav aria-label="Main">
+      {% for key, href, label in [('dashboard', '/', 'Dashboard'), ('targets', '/targets', 'Targets'),
+        ('schedules', '/schedules', 'Schedules'), ('reports', '/reports', 'Reports'),
+        ('compare', '/compare', 'Compare')] + ([('users', '/users', 'Users'),
+        ('audit', '/audit', 'Audit log')] if can_admin else []) %}
+      <a href="{{ href }}"{% if nav == key %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <div class="who"><a href="/account">{{ user.username }}</a><form method="post" action="/logout" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn small">Sign out</button></form></div>
+    {% endif %}
+  </div>
+</header>
+<main id="main" class="wrap">
+  {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="wrap">Version {{ version }} · times in {{ caps.display_timezone }}</footer>
+<div id="tip" role="presentation" hidden></div>
+</body>
+</html>

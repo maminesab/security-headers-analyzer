@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}New schedule{% endblock %}
+{% block content %}
+<h1>New schedule</h1>
+{% if errors %}<p class="notice bad" role="alert">Nothing was saved. Please correct the marked fields.</p>{% endif %}
+{% if not targets %}<section class="card empty"><p>Add a target before you schedule scans.</p><p><a class="btn primary" href="/targets/new">Add target</a></p></section>
+{% else %}
+<form method="post" action="/schedules" class="card form">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<div class="field"><label for="target">Target</label>
+<select id="target" name="target" required{{ m.described(errors, 'target') }}><option value="">Choose a target</option>{% for t in targets %}<option value="{{ t.code }}"{% if v.get('target') == t.code %} selected{% endif %}>{{ t.name }} ({{ t.host }})</option>{% endfor %}</select>{{ m.error(errors, 'target') }}</div>
+<fieldset class="choices"><legend>Repeat</legend>
+{% for key, label in [('daily', 'Every day'), ('weekly', 'On chosen weekdays'), ('interval', 'Every few hours'), ('once', 'Only once')] %}
+<label><input type="radio" name="when" value="{{ key }}"{% if v.get('when') == key %} checked{% endif %}> {{ label }}</label>
+{% endfor %}{{ m.error(errors, 'when') }}
+</fieldset>
+<fieldset class="choices" data-for="weekly"><legend>Weekdays</legend>
+{% for n, day in weekdays %}<label><input type="checkbox" name="weekdays" value="{{ n }}"{% if n|string in weekdays_on %} checked{% endif %}> {{ day }}</label>{% endfor %}{{ m.error(errors, 'weekdays') }}
+</fieldset>
+<div data-for="daily weekly">{{ m.input(v, errors, 'time_of_day', 'Time of day', type='time') }}</div>
+<div class="row" data-for="interval">
+{{ m.input(v, errors, 'interval_value', 'Every', type='number', attrs={'min': 1}, hint='The shortest interval is ' ~ caps.min_interval_minutes ~ ' minutes.') }}
+{{ m.select(v, errors, 'interval_unit', 'Unit', [('minutes', 'Minutes'), ('hours', 'Hours'), ('days', 'Days')]) }}
+{{ m.input(v, errors, 'start_at', 'First run (empty: now)', type='datetime-local') }}
+</div>
+<div data-for="once">{{ m.input(v, errors, 'run_at', 'Date and time', type='datetime-local') }}</div>
+<div class="row">
+<div class="field"><label for="timezone">Time zone</label><select id="timezone" name="timezone"{{ m.described(errors, 'timezone') }}>{% for z in timezones %}<option{% if v.get('timezone') == z %} selected{% endif %}>{{ z }}</option>{% endfor %}</select>{{ m.error(errors, 'timezone') }}</div>
+<div data-for="daily weekly interval">{{ m.input(v, errors, 'end_date', 'Last day (optional)', type='date') }}</div>
+</div>
+<div class="actions"><button class="btn primary">Create schedule</button><a class="btn" href="/schedules">Cancel</a></div>
+</form>
+{% endif %}
+{% endblock %}

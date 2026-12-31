@@ -1,0 +1,109 @@
+{% macro verdict(report) %}
+{% if report is none %}<span class="badge muted">Not scanned</span>
+{% elif report.verdict == 'PASS' %}<span class="badge pass"><i aria-hidden="true">✓</i> PASS</span>
+{% elif report.verdict == 'FAIL' %}<span class="badge fail"><i aria-hidden="true">✕</i> FAIL</span>
+{% elif report.status == 'failed' %}<span class="badge warn"><i aria-hidden="true">!</i> Scan error</span>
+{% elif report.status in open_statuses %}<span class="badge busy"><i aria-hidden="true">●</i> {{ report.status|capitalize }}</span>
+{% else %}<span class="badge muted">{{ report.status|capitalize }}</span>
+{% endif %}
+{% endmacro %}
+
+{% macro severity(name) %}<span class="sev {{ name }}">{{ name|capitalize }}</span>{% endmacro %}
+
+{% macro post(action, label, css='', confirm='') %}
+<form method="post" action="{{ action }}" class="inline"{% if confirm %} data-confirm="{{ confirm }}"{% endif %}>
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<button class="btn {{ css }}">{{ label }}</button></form>
+{% endmacro %}
+
+{% macro error(errors, name) %}
+{% if name in errors %}<p class="error" id="{{ name }}-error">{{ errors[name]|capfirst }}</p>{% endif %}
+{% endmacro %}
+
+{% macro described(errors, name) %}{% if name in errors %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}{% endmacro %}
+
+{% macro input(v, errors, name, label, type='text', hint='', attrs={}) %}
+<div class="field">
+<label for="{{ name }}">{{ label }}</label>
+<input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ v.get(name, '') }}"{{ attrs|xmlattr }}{{ described(errors, name) }}>
+{% if hint %}<p class="hint">{{ hint }}</p>{% endif %}
+{{ error(errors, name) }}
+</div>
+{% endmacro %}
+
+{% macro textarea(v, errors, name, label, hint='', rows=3) %}
+<div class="field">
+<label for="{{ name }}">{{ label }}</label>
+<textarea id="{{ name }}" name="{{ name }}" rows="{{ rows }}"{{ described(errors, name) }}>
+{{ v.get(name, '') }}</textarea>
+{% if hint %}<p class="hint">{{ hint }}</p>{% endif %}
+{{ error(errors, name) }}
+</div>
+{% endmacro %}
+
+{% macro select(v, errors, name, label, options, hint='') %}
+<div class="field">
+<label for="{{ name }}">{{ label }}</label>
+<select id="{{ name }}" name="{{ name }}"{{ described(errors, name) }}>
+{% for value, text in options %}<option value="{{ value }}"{% if v.get(name) == value %} selected{% endif %}>{{ text }}</option>
+{% endfor %}</select>
+{% if hint %}<p class="hint">{{ hint }}</p>{% endif %}
+{{ error(errors, name) }}
+</div>
+{% endmacro %}
+
+{% macro check(v, errors, name, label) %}
+<div class="field check">
+<label><input type="checkbox" name="{{ name }}" value="on"{% if v.get(name) %} checked{% endif %}{{ described(errors, name) }}> <span>{{ label }}</span></label>
+{{ error(errors, name) }}
+</div>
+{% endmacro %}
+
+{% macro report_table(reports, show_target=true) %}
+<div class="scroll"><table>
+<thead><tr><th>Result</th>{% if show_target %}<th>Target</th>{% endif %}<th>Started by</th><th>Created</th><th class="num">Failed</th><th class="num">High+</th><th>Report</th></tr></thead>
+<tbody>
+{% for r in reports %}
+<tr>
+<td>{{ verdict(r) }}</td>
+{% if show_target %}<td><a href="/targets/{{ r.target_code }}">{{ r.target_name }}</a><small>{{ r.target_host }}</small></td>{% endif %}
+<td>{{ triggers[r.trigger] }}</td>
+<td class="nowrap">{{ r.created_at|when }}</td>
+<td class="num">{{ r.n_fail if r.status == 'completed' else '–' }}</td>
+<td class="num">{{ r.n_critical + r.n_high if r.status == 'completed' else '–' }}</td>
+<td><a class="code" href="/reports/{{ r.report_id }}">{{ r.report_id }}</a></td>
+</tr>
+{% endfor %}
+</tbody></table></div>
+{% endmacro %}
+
+{% macro pagination(pager) %}
+{% if pager.pages > 1 %}
+<nav class="pager" aria-label="Pages">
+{% if pager.previous %}<a class="btn" href="{{ pager.previous }}">Previous</a>{% endif %}
+<span>Page {{ pager.page }} of {{ pager.pages }}</span>
+{% if pager.next %}<a class="btn" href="{{ pager.next }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}
+
+{% macro finding(f) %}
+<details class="finding">
+<summary>{{ severity(f.severity.value) }}<span class="title">{{ f.title }}</span><code>{{ f.rule_id }}</code></summary>
+<div class="body">
+<dl>
+<dt>Address</dt><dd><code>{{ f.asset }}</code></dd>
+<dt>Confidence</dt><dd>{{ f.confidence.value|capitalize }} · priority {{ f.priority }}</dd>
+{% for k, value in f.evidence.items() %}<dt>{{ k|replace('_', ' ')|capitalize }}</dt><dd><code>{{ value }}</code></dd>
+{% endfor %}
+</dl>
+{% if f.note %}<p>{{ f.note }}</p>{% endif %}
+{% if f.rationale %}<h4>Why it matters</h4><p>{{ f.rationale }}</p>{% endif %}
+{% if f.impact %}<h4>Impact</h4><p>{{ f.impact }}</p>{% endif %}
+{% if f.recommendation %}<h4>How to fix it</h4><p>{{ f.recommendation }}</p>{% endif %}
+{% for framework, snippet in f.fixes.items() %}<p class="snippet">{{ framework }}</p><pre>{{ snippet }}</pre>{% endfor %}
+{% if f.references %}<h4>References</h4><ul>{% for ref in f.references %}
+<li>{% if ref.startswith('https://') %}<a href="{{ ref }}" rel="noopener noreferrer">{{ ref }}</a>{% else %}{{ ref }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+</div>
+</details>
+{% endmacro %}
