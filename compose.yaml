@@ -1,0 +1,183 @@
+# Production stack: PostgreSQL, migration, web interface, workers and backups.
+# Start with docs/DEPLOYMENT.md. Settings come from .env, passwords from ./secrets.
+name: security-headers-analyzer
+
+x-hardening: &hardening
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: "5"}
+
+x-app: &app
+  <<: *hardening
+  image: ${SHA_IMAGE:-security-headers-analyzer:local}
+  build: .
+
+x-app-env: &app-env
+  SHA_DB_HOST: db
+  SHA_DB_NAME: sha
+  SHA_DB_USER: sha_app
+  SHA_DB_PASSWORD_FILE: /run/secrets/app_db_password
+  SHA_DB_POOL_SIZE: ${SHA_DB_POOL_SIZE:-10}
+  # the database is only reachable on a private network inside this host
+  SHA_DB_SSLMODE: disable
+  SHA_TIMEZONE: ${SHA_TIMEZONE:-UTC}
+  SHA_ALLOW_PRIVATE_TARGETS: ${SHA_ALLOW_PRIVATE_TARGETS:-false}
+  SHA_MIN_INTERVAL_MINUTES: ${SHA_MIN_INTERVAL_MINUTES:-15}
+  SHA_MAX_TARGETS: ${SHA_MAX_TARGETS:-500}
+  SHA_LOG_LEVEL: ${SHA_LOG_LEVEL:-INFO}
+  SHA_LOG_FORMAT: ${SHA_LOG_FORMAT:-json}
+  SHA_SESSION_IDLE_MINUTES: ${SHA_SESSION_IDLE_MINUTES:-60}
+  SHA_SESSION_MAX_HOURS: ${SHA_SESSION_MAX_HOURS:-12}
+
+services:
+  db:
+    image: ${SHA_POSTGRES_IMAGE:-postgres:17-alpine}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]  # to hand its data folder to postgres
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=64m", "/run/postgresql:size=1m,mode=3777"]
+    shm_size: 128m
+    environment:
+      POSTGRES_USER: sha_owner
+      POSTGRES_DB: sha
+      POSTGRES_PASSWORD_FILE: /run/secrets/owner_db_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --data-checksums
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./deploy/init-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
+    secrets: [owner_db_password, app_db_password]
+    networks: [database]
+    healthcheck:
+      # over TCP: the temporary server of the first initialisation only listens on a socket
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "sha_owner", "-d", "sha"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    stop_grace_period: 60s
+    mem_limit: ${SHA_DB_MEMORY:-512m}
+    pids_limit: 200
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "5"}
+
+  migrate:
+    <<: *app
+    restart: "no"
+    command: [db, migrate]
+    environment:
+      <<: *app-env
+      SHA_DB_USER: sha_owner
+      SHA_DB_PASSWORD_FILE: /run/secrets/owner_db_password
+      SHA_DB_APP_ROLE: sha_app
+    secrets: [owner_db_password]
+    networks: [database]
+    depends_on:
+      db: {condition: service_healthy}
+    mem_limit: 256m
+    pids_limit: 50
+
+  web:
+    <<: *app
+    command: [web]
+    environment:
+      <<: *app-env
+      SHA_LISTEN_HOST: 0.0.0.0  # inside the container; the published address is below
+      SHA_PORT: 8080
+      SHA_PUBLIC_URL: ${SHA_PUBLIC_URL:-http://127.0.0.1:8080}
+      SHA_WEB_THREADS: ${SHA_WEB_THREADS:-8}
+      SHA_ALLOW_INSECURE_HTTP: ${SHA_ALLOW_INSECURE_HTTP:-false}
+    ports: ["127.0.0.1:${SHA_WEB_PORT:-8080}:8080"]  # this computer only; see compose.tls.yaml
+    secrets: [app_db_password]
+    networks: [database, outside]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "security-headers-analyzer", "healthcheck", "web"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 40s
+      start_interval: 3s
+    stop_grace_period: 20s
+    mem_limit: ${SHA_WEB_MEMORY:-512m}
+    pids_limit: 100
+
+  worker:
+    <<: *app
+    command: [worker]
+    environment:
+      <<: *app-env
+      SHA_WORKER_CONCURRENCY: ${SHA_WORKER_CONCURRENCY:-2}
+      SHA_WORKER_LEASE_SECONDS: ${SHA_WORKER_LEASE_SECONDS:-120}
+      SHA_WORKER_MAX_ATTEMPTS: ${SHA_WORKER_MAX_ATTEMPTS:-3}
+      SHA_WORKER_SHUTDOWN_SECONDS: 45
+      SHA_REPORT_RETENTION_DAYS: ${SHA_REPORT_RETENTION_DAYS:-0}
+    deploy:
+      replicas: ${SHA_WORKER_REPLICAS:-1}
+    secrets: [app_db_password]
+    networks: [database, outside]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "security-headers-analyzer", "healthcheck", "worker"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 40s
+      start_interval: 3s
+    stop_grace_period: 60s  # longer than SHA_WORKER_SHUTDOWN_SECONDS
+    mem_limit: ${SHA_WORKER_MEMORY:-512m}
+    pids_limit: 100
+
+  backup:
+    <<: *hardening
+    image: ${SHA_POSTGRES_IMAGE:-postgres:17-alpine}
+    entrypoint: [/bin/sh, /deploy/backup.sh]
+    command: [loop]
+    environment:
+      PGHOST: db
+      PGUSER: sha_owner
+      PGDATABASE: sha
+      BACKUP_INTERVAL_HOURS: ${SHA_BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_KEEP_DAYS: ${SHA_BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - backups:/backups
+      - ./deploy/backup.sh:/deploy/backup.sh:ro
+      - ./deploy/restore.sh:/deploy/restore.sh:ro
+    secrets: [owner_db_password]
+    networks: [database]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "/bin/sh", "/deploy/backup.sh", "check"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 3s
+    mem_limit: 256m
+    pids_limit: 50
+
+networks:
+  database:
+    internal: true  # no way in or out: only the services above can reach PostgreSQL
+  outside:
+
+volumes:
+  db-data:
+  backups:
+
+secrets:
+  owner_db_password:
+    file: ${SHA_SECRETS_DIR:-./secrets}/owner_db_password
+  app_db_password:
+    file: ${SHA_SECRETS_DIR:-./secrets}/app_db_password

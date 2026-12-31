@@ -1,0 +1,11 @@
+# Only what the image needs may enter the build: no secrets, no local data.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!NOTICE
+!requirements.lock
+!build-requirements.lock
+!src
+**/__pycache__
+**/*.egg-info

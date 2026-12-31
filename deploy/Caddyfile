@@ -1,0 +1,17 @@
+{
+	admin off
+}
+
+{$SHA_DOMAIN} {
+	{$SHA_TLS}
+	request_body {
+		max_size 64KB
+	}
+	# health checks are for the container platform, not for the public
+	@health path /healthz /readyz
+	respond @health 404
+	reverse_proxy web:8080 {
+		# replace whatever the visitor sent: the login throttle relies on this address
+		header_up X-Forwarded-For {remote_host}
+	}
+}

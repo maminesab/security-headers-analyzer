@@ -1,0 +1,52 @@
+# Adds HTTPS for access from other machines: Caddy gets and renews the certificate by itself.
+#   docker compose -f compose.yaml -f compose.tls.yaml up -d
+# .env needs SHA_DOMAIN=headers.example.com, which must resolve to this host (ports 80 and 443).
+services:
+  web:
+    ports: !reset []  # only reachable through the proxy
+    environment:
+      SHA_PUBLIC_URL: https://${SHA_DOMAIN:?set SHA_DOMAIN in .env}
+      SHA_TRUSTED_PROXY: 10.89.200.2
+    networks: [proxy]
+
+  proxy:
+    image: ${SHA_CADDY_IMAGE:-caddy:2-alpine}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=16m"]
+    environment:
+      SHA_DOMAIN: ${SHA_DOMAIN:?set SHA_DOMAIN in .env}
+      SHA_TLS: ${SHA_TLS:-}
+    ports:
+      - "${SHA_HTTP_PORT:-80}:80"
+      - "${SHA_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      outside: {}
+      proxy:
+        ipv4_address: 10.89.200.2
+    depends_on:
+      web: {condition: service_healthy}
+    mem_limit: 128m
+    pids_limit: 100
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "5"}
+
+networks:
+  proxy:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.89.200.0/28  # fixed, so that the proxy's address can be trusted
+          ip_range: 10.89.200.8/29  # everything else gets an address from here
+
+volumes:
+  caddy-data:
+  caddy-config:
