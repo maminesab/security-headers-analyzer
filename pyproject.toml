@@ -1,0 +1,83 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "security-headers-analyzer"
+version = "0.3.0"
+description = "From detection to remediation: an explainable, CI-native HTTP security configuration linter."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "maminesab" }]
+keywords = ["security", "appsec", "devsecops", "http-headers", "csp", "cookies", "security-audit"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Environment :: Web Environment",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Information Technology",
+  "Intended Audience :: System Administrators",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Internet :: WWW/HTTP",
+  "Topic :: Security",
+  "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = [
+  "httpx>=0.27,<1",
+  "typer>=0.12",
+  "pydantic>=2.6,<3",
+  "jinja2>=3.1",
+  "pyyaml>=6",
+  "tzdata; sys_platform == 'win32'",  # Windows has no system time zone database
+]
+
+[project.optional-dependencies]
+# web interface, workers and database; plain scans (CLI, CI) do not need it
+server = ["psycopg[binary,pool]>=3.2,<4", "waitress>=3,<4"]
+dev = ["pytest>=8", "ruff>=0.17,<0.18", "hypothesis>=6", "mypy>=2,<3", "types-PyYAML"]
+
+[project.urls]
+Homepage = "https://github.com/maminesab/security-headers-analyzer"
+Documentation = "https://github.com/maminesab/security-headers-analyzer/tree/main/docs"
+Issues = "https://github.com/maminesab/security-headers-analyzer/issues"
+Changelog = "https://github.com/maminesab/security-headers-analyzer/blob/main/CHANGELOG.md"
+
+[project.scripts]
+security-headers-analyzer = "security_headers_analyzer.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/security_headers_analyzer"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = ["docker: builds and runs the container stack (set SHA_DOCKER_TESTS=1)"]
+
+[tool.mypy]
+files = ["src"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+module = "waitress.*"  # has no type information
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "E501"]
+"src/security_headers_analyzer/reporters/html.py" = ["E501"]
+# charts.py builds SVG from numbers and fixed class names only, never from untrusted text
+"src/security_headers_analyzer/webapp/charts.py" = ["S704"]

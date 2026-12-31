@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+.coverage
+htmlcov/
+
+# Secrets and local settings: never commit these
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Data: databases, backups, logs, generated reports
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.dump
+*.dump.sha256
+*.log
+/backups/
+/copy-of-backups/
+/report.*
+/reports/
+SHA-T*.json
+SHA-T*.html
+SHA-T*.sarif
+SHA-T*.csv
+SHA-T*.md
+
+# Editors and systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
