@@ -1,0 +1,50 @@
+rules:
+  - id: HTTP_NOT_REDIRECTED_TO_HTTPS
+    title: Plain-HTTP endpoint does not redirect to HTTPS
+    category: transport
+    severity: medium
+    confidence: high
+    rationale: >-
+      When port 80 answers with content instead of a redirect, visitors who type the bare domain
+      or follow an old http:// link use an unencrypted connection, and HSTS cannot help on a first visit.
+    impact: Content and cookies can be read or altered by a network attacker on the first request.
+    recommendation: Redirect every plain-HTTP request to the same host over HTTPS with a permanent redirect (301 or 308), then rely on HSTS for returning visitors.
+    fixes:
+      nginx: |
+        server {
+          listen 80;
+          server_name example.com;
+          return 301 https://$host$request_uri;
+        }
+      apache: |
+        <VirtualHost *:80>
+          ServerName example.com
+          Redirect permanent / https://example.com/
+        </VirtualHost>
+      express: |
+        app.use((req, res, next) => req.secure ? next() : res.redirect(301, "https://" + req.headers.host + req.url));
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/Security/Transport_Layer_Security
+      - https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html
+
+  - id: HTTP_REDIRECT_TEMPORARY
+    title: HTTP to HTTPS redirect is temporary
+    category: transport
+    severity: info
+    confidence: medium
+    rationale: A 302, 303 or 307 redirect may not be cached by clients, so every visit repeats the insecure first request. A permanent redirect (301 or 308) is preferred once HTTPS is final.
+    impact: Minor; more plain-HTTP requests than necessary.
+    recommendation: Use 301 (or 308 to preserve the method) for the HTTP to HTTPS redirect.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/301
+
+  - id: HTTP_REDIRECT_INSECURE_TARGET
+    title: HTTP redirect points to another HTTP URL
+    category: transport
+    severity: medium
+    confidence: high
+    rationale: A redirect from http:// to another http:// URL keeps the visitor on an unencrypted connection.
+    impact: Traffic remains exposed to interception and modification.
+    recommendation: Make the Location header an https:// URL on the same host.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Location

@@ -1,0 +1,292 @@
+rules:
+  - id: HSTS_MISSING
+    title: Strict-Transport-Security header is missing
+    category: transport
+    severity: medium
+    confidence: high
+    rationale: >-
+      HSTS tells browsers to use HTTPS only for this host, which blocks downgrade and
+      SSL-stripping attacks after the first secure visit.
+    impact: A network attacker may be able to downgrade or intercept a first plain-HTTP request.
+    recommendation: Send Strict-Transport-Security on every HTTPS response, starting with a moderate max-age and raising it once all subdomains support HTTPS.
+    fixes:
+      nginx: 'add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;'
+      apache: 'Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"'
+      django: |
+        SECURE_HSTS_SECONDS = 31536000
+        SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+      express: |
+        // npm i helmet
+        app.use(helmet.hsts({ maxAge: 31536000, includeSubDomains: true }));
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Strict-Transport-Security
+      - https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html
+
+  - id: HSTS_INVALID
+    title: Strict-Transport-Security header is malformed
+    category: transport
+    severity: medium
+    confidence: high
+    rationale: Browsers ignore an HSTS header they cannot parse, so the protection silently does not apply.
+    impact: The site is not protected by HSTS even though a header is sent.
+    recommendation: Use the form "max-age=<seconds>[; includeSubDomains][; preload]" and send it only once per response.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Strict-Transport-Security
+
+  - id: HSTS_MAX_AGE_LOW
+    title: HSTS max-age is short
+    category: transport
+    severity: low
+    confidence: high
+    rationale: A short max-age shrinks the window in which a returning visitor is protected.
+    impact: Visitors who return after the max-age expires are exposed to downgrade attacks again.
+    recommendation: Raise max-age to at least 15552000 (180 days); one year (31536000) is the usual target and a preload requirement.
+    references:
+      - https://hstspreload.org/
+
+  - id: HSTS_NO_INCLUDE_SUBDOMAINS
+    title: HSTS does not cover subdomains
+    category: transport
+    severity: info
+    confidence: medium
+    rationale: Without includeSubDomains, sibling hosts can still be reached over plain HTTP and may set or read cookies for the parent domain.
+    impact: Cookie injection from an insecure subdomain remains possible.
+    recommendation: Add includeSubDomains once every subdomain is served over HTTPS.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Strict-Transport-Security
+
+  - id: HSTS_PRELOAD_INVALID
+    title: HSTS preload directive without preload requirements
+    category: transport
+    severity: low
+    confidence: high
+    rationale: The preload directive is only accepted when max-age is at least one year and includeSubDomains is present.
+    impact: The domain will be rejected by the preload list, and sending preload without meeting the requirements signals a misconfiguration.
+    recommendation: Either meet the preload requirements (max-age >= 31536000 and includeSubDomains) or remove the preload directive.
+    references:
+      - https://hstspreload.org/
+
+  - id: XCTO_MISSING
+    title: X-Content-Type-Options header is missing
+    category: content-handling
+    severity: low
+    confidence: high
+    rationale: Without nosniff, browsers may guess a different content type than the one declared and execute content in an unexpected way.
+    impact: Uploaded or reflected content may be interpreted as script or style.
+    recommendation: 'Send "X-Content-Type-Options: nosniff" on all responses.'
+    fixes:
+      nginx: 'add_header X-Content-Type-Options "nosniff" always;'
+      apache: 'Header always set X-Content-Type-Options "nosniff"'
+      django: 'SECURE_CONTENT_TYPE_NOSNIFF = True  # default in current Django versions'
+      express: |
+        // npm i helmet
+        app.use(helmet.noSniff());
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Content-Type-Options
+
+  - id: XCTO_INVALID
+    title: X-Content-Type-Options has an unexpected value
+    category: content-handling
+    severity: low
+    confidence: high
+    rationale: Only the value nosniff is recognised.
+    impact: The header has no effect.
+    recommendation: Set the value to exactly "nosniff".
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Content-Type-Options
+
+  - id: FRAME_PROTECTION_MISSING
+    title: No clickjacking protection (X-Frame-Options or CSP frame-ancestors)
+    category: framing
+    severity: medium
+    confidence: high
+    rationale: Without a framing policy any site can embed this page, which enables clickjacking.
+    impact: An attacker can overlay or trick users into interacting with this page inside a hostile frame.
+    recommendation: Send CSP "frame-ancestors 'none'" (or 'self'); add X-Frame-Options for legacy browsers if needed.
+    fixes:
+      nginx: |
+        add_header Content-Security-Policy "frame-ancestors 'self'" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+      apache: |
+        Header always set Content-Security-Policy "frame-ancestors 'self'"
+        Header always set X-Frame-Options "SAMEORIGIN"
+      django: 'X_FRAME_OPTIONS = "DENY"  # or "SAMEORIGIN"'
+      express: |
+        // npm i helmet
+        app.use(helmet.frameguard({ action: "sameorigin" }));
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options
+      - https://cheatsheetseries.owasp.org/cheatsheets/Clickjacking_Defense_Cheat_Sheet.html
+
+  - id: XFO_INVALID
+    title: X-Frame-Options has an unsupported value
+    category: framing
+    severity: low
+    confidence: high
+    rationale: Only DENY and SAMEORIGIN are supported. ALLOW-FROM is obsolete and ignored by current browsers.
+    impact: The header may be ignored, leaving the page frameable.
+    recommendation: Use DENY or SAMEORIGIN, and express any allow-list with CSP frame-ancestors.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options
+
+  - id: REFERRER_POLICY_MISSING
+    title: Referrer-Policy header is not set
+    category: privacy
+    severity: info
+    confidence: medium
+    rationale: Current browsers default to strict-origin-when-cross-origin, but an explicit policy documents intent and protects older clients.
+    impact: URL paths and query strings may leak to other sites in older or non-default browsers.
+    recommendation: Set an explicit policy such as strict-origin-when-cross-origin or same-origin.
+    fixes:
+      nginx: 'add_header Referrer-Policy "strict-origin-when-cross-origin" always;'
+      apache: 'Header always set Referrer-Policy "strict-origin-when-cross-origin"'
+      django: 'SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"'
+      express: |
+        // npm i helmet
+        app.use(helmet.referrerPolicy({ policy: "strict-origin-when-cross-origin" }));
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Referrer-Policy
+
+  - id: REFERRER_POLICY_INVALID
+    title: Referrer-Policy contains no recognised value
+    category: privacy
+    severity: low
+    confidence: high
+    rationale: Browsers ignore unrecognised tokens, so the effective policy falls back to the browser default.
+    impact: The configured policy does not apply.
+    recommendation: Use one of the defined policy tokens (for example strict-origin-when-cross-origin).
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Referrer-Policy
+
+  - id: REFERRER_POLICY_UNSAFE
+    title: Referrer-Policy can leak full URLs
+    category: privacy
+    severity: low
+    confidence: high
+    rationale: unsafe-url, no-referrer-when-downgrade and origin-when-cross-origin can send full URLs or paths to third parties.
+    impact: Sensitive paths, identifiers or tokens in URLs may reach other origins.
+    recommendation: Prefer strict-origin-when-cross-origin, same-origin or no-referrer.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Referrer-Policy
+
+  - id: PERMISSIONS_POLICY_MISSING
+    title: Permissions-Policy header is not set
+    category: browser-features
+    severity: info
+    confidence: medium
+    rationale: Permissions-Policy lets the site disable powerful browser features it does not use, limiting what injected or embedded content can request.
+    impact: Third-party or injected code may request camera, microphone or location access.
+    recommendation: Disable unused features, for example "camera=(), microphone=(), geolocation=()".
+    fixes:
+      nginx: 'add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;'
+      apache: 'Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"'
+      express: |
+        res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Permissions-Policy
+
+  - id: PERMISSIONS_POLICY_INVALID
+    title: Permissions-Policy appears malformed
+    category: browser-features
+    severity: low
+    confidence: medium
+    rationale: Permissions-Policy uses a structured-header syntax (feature=(allowlist)); malformed values are ignored.
+    impact: The configured restrictions may not apply.
+    recommendation: Use the form feature=(), feature=(self) or feature=(self "https://example.com").
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Permissions-Policy
+
+  - id: PERMISSIONS_POLICY_BROAD
+    title: Permissions-Policy allows a sensitive feature for every origin
+    category: browser-features
+    severity: low
+    confidence: high
+    rationale: A wildcard allow-list for camera, microphone, geolocation and similar features lets any embedded origin request them.
+    impact: Embedded third-party content may request sensitive capabilities.
+    recommendation: Restrict sensitive features to self or an explicit origin list.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Permissions-Policy
+
+  - id: COOP_INVALID
+    title: Cross-Origin-Opener-Policy has an unrecognised value
+    category: cross-origin-isolation
+    severity: low
+    confidence: high
+    rationale: Unrecognised values are ignored by browsers.
+    impact: The intended cross-origin isolation does not apply.
+    recommendation: Use same-origin, same-origin-allow-popups or unsafe-none.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cross-Origin-Opener-Policy
+
+  - id: COEP_INVALID
+    title: Cross-Origin-Embedder-Policy has an unrecognised value
+    category: cross-origin-isolation
+    severity: low
+    confidence: high
+    rationale: Unrecognised values are ignored by browsers.
+    impact: The intended cross-origin isolation does not apply.
+    recommendation: Use require-corp, credentialless or unsafe-none.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cross-Origin-Embedder-Policy
+
+  - id: CORP_INVALID
+    title: Cross-Origin-Resource-Policy has an unrecognised value
+    category: cross-origin-isolation
+    severity: low
+    confidence: high
+    rationale: Unrecognised values are ignored by browsers.
+    impact: The resource is not protected from cross-origin loading as intended.
+    recommendation: Use same-origin, same-site or cross-origin.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cross-Origin-Resource-Policy
+
+  - id: LEGACY_XSS_PROTECTION
+    title: Legacy X-XSS-Protection filter is enabled
+    category: legacy
+    severity: low
+    confidence: high
+    rationale: The browser XSS auditor was removed from modern browsers, and in legacy browsers it could itself introduce vulnerabilities.
+    impact: Older browsers may behave unpredictably; the header gives no protection in modern ones.
+    recommendation: Remove the header or set it to 0, and rely on a Content-Security-Policy instead.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-XSS-Protection
+      - https://secure-headers-project.owasp.org/
+
+  - id: LEGACY_EXPECT_CT
+    title: Obsolete Expect-CT header is sent
+    category: legacy
+    severity: info
+    confidence: high
+    rationale: Expect-CT is obsolete because Certificate Transparency is now enforced by browsers.
+    impact: None beyond noise.
+    recommendation: Remove the header.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Expect-CT
+
+  - id: LEGACY_PUBLIC_KEY_PINS
+    title: Deprecated Public-Key-Pins header is sent
+    category: legacy
+    severity: low
+    confidence: high
+    rationale: HPKP was removed from browsers and is risky because a bad pin can lock users out.
+    impact: No protection in modern browsers; operational risk in legacy ones.
+    recommendation: Remove Public-Key-Pins and Public-Key-Pins-Report-Only.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Public-Key-Pins
+
+  - id: INFO_DISCLOSURE
+    title: Response discloses server or framework details
+    category: information-disclosure
+    severity: low
+    confidence: medium
+    rationale: Version banners help attackers match a target to known vulnerabilities.
+    impact: Reconnaissance becomes cheaper; the banner alone is not a vulnerability.
+    recommendation: Remove or genericise Server, X-Powered-By and X-AspNet-Version headers.
+    fixes:
+      nginx: 'server_tokens off;'
+      apache: |
+        ServerTokens Prod
+        ServerSignature Off
+      express: 'app.disable("x-powered-by");'
+    references:
+      - https://owasp.org/www-project-web-security-testing-guide/

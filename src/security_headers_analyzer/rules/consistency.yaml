@@ -1,0 +1,21 @@
+rules:
+  - id: ROUTE_HEADER_INCONSISTENT
+    title: Security header present on some routes but missing on others
+    category: consistency
+    severity: medium
+    confidence: medium
+    rationale: >-
+      Headers are often set by one middleware or proxy rule. Error pages, API routes and static
+      files frequently bypass it, leaving some responses unprotected even though the home page passes.
+    impact: An attacker can steer a victim to the unprotected route (for example an error page) to avoid the control.
+    recommendation: Set security headers at the outermost layer (reverse proxy or global middleware) with "always" semantics so they also apply to error responses and static files.
+    fixes:
+      nginx: |
+        # "always" makes nginx send the header on error responses (4xx/5xx) as well
+        add_header X-Content-Type-Options "nosniff" always;
+      apache: |
+        # "always" applies the header to all responses, including errors
+        Header always set X-Content-Type-Options "nosniff"
+    references:
+      - https://nginx.org/en/docs/http/ngx_http_headers_module.html#add_header
+      - https://secure-headers-project.owasp.org/

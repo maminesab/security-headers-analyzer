@@ -1,0 +1,112 @@
+rules:
+  - id: CSP_MISSING
+    title: No enforced Content-Security-Policy
+    category: csp
+    severity: medium
+    confidence: high
+    rationale: A Content-Security-Policy limits what scripts, frames and other resources a page may load, which reduces the impact of injection bugs. A policy sent only as Report-Only is not enforced.
+    impact: A cross-site scripting flaw would not be contained by the browser.
+    recommendation: Deploy a CSP, starting in Report-Only mode if needed, then enforce it. Prefer a nonce- or hash-based policy over host allow-lists.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP
+      - https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html
+
+  - id: CSP_UNSAFE_INLINE
+    title: CSP allows inline scripts ('unsafe-inline')
+    category: csp
+    severity: high
+    confidence: high
+    rationale: With 'unsafe-inline' and no nonce, hash or 'strict-dynamic', injected inline script runs, which defeats the main purpose of the policy.
+    impact: A reflected or stored XSS payload can execute despite the CSP.
+    recommendation: Remove 'unsafe-inline' from script-src and use per-response nonces or hashes (with 'strict-dynamic' where appropriate).
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/script-src
+
+  - id: CSP_UNSAFE_INLINE_STYLE
+    title: CSP allows inline styles ('unsafe-inline')
+    category: csp
+    severity: low
+    confidence: medium
+    rationale: Inline styles can be used for data exfiltration and UI redressing, although the risk is lower than inline script.
+    impact: Injected CSS may leak data or alter the page appearance.
+    recommendation: Move styles to external files or use nonces and hashes for style-src.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/style-src
+
+  - id: CSP_UNSAFE_EVAL
+    title: CSP allows 'unsafe-eval'
+    category: csp
+    severity: medium
+    confidence: high
+    rationale: "'unsafe-eval' re-enables eval() and similar string-to-code APIs, a common path from injection to code execution."
+    impact: Injected strings may be executed as code.
+    recommendation: Remove 'unsafe-eval' and refactor code that depends on eval, Function() or string timers.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/script-src
+
+  - id: CSP_WILDCARD_SOURCE
+    title: CSP script sources are too broad
+    category: csp
+    severity: high
+    confidence: high
+    rationale: 'Sources such as *, https:, http: or data: in script-src allow scripts from almost anywhere, including attacker-controlled hosts.'
+    impact: An attacker who can inject a script tag can load their own script.
+    recommendation: Replace broad sources with nonces or hashes, or with explicit trusted origins.
+    references:
+      - https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html
+
+  - id: CSP_MISSING_OBJECT_SRC
+    title: CSP does not restrict object-src
+    category: csp
+    severity: medium
+    confidence: medium
+    rationale: object-src (or default-src) should be restricted, ideally to 'none', to block plugin content that can bypass script restrictions.
+    impact: Plugin or embedded object content may be used to run script.
+    recommendation: Add "object-src 'none'".
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/object-src
+
+  - id: CSP_MISSING_BASE_URI
+    title: CSP does not restrict base-uri
+    category: csp
+    severity: low
+    confidence: medium
+    rationale: base-uri does not fall back to default-src. An injected <base> tag can redirect relative script URLs, which matters most for nonce-based policies.
+    impact: Injected markup may hijack relative URLs and load attacker-controlled scripts.
+    recommendation: Add "base-uri 'none'" (or 'self').
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/base-uri
+
+  - id: CSP_INSECURE_SCHEME
+    title: CSP allows plain-HTTP sources
+    category: csp
+    severity: low
+    confidence: high
+    rationale: Sources starting with http:// can be tampered with on the network.
+    impact: A network attacker can replace allowed resources.
+    recommendation: Use https:// sources only.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP
+
+  - id: CSP_UNKNOWN_DIRECTIVE
+    title: CSP contains an unrecognised directive
+    category: csp
+    severity: info
+    confidence: medium
+    rationale: Unknown directives are ignored, which usually means a typo or an obsolete directive.
+    impact: The intended restriction is not enforced.
+    recommendation: Fix the directive name or remove it.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP
+
+  - id: CSP_NONCE_REUSE
+    title: CSP nonce is identical across responses
+    category: csp
+    severity: high
+    confidence: high
+    rationale: A nonce must be unpredictable and unique for each response. A repeated value (often caused by caching the page or hard-coding the nonce) lets an attacker reuse it.
+    impact: An attacker who learns the nonce can inject scripts that pass the policy.
+    recommendation: Generate a fresh cryptographically random nonce per response and do not cache responses that embed it.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/script-src
+      - https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html

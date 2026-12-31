@@ -1,0 +1,66 @@
+rules:
+  - id: COOKIE_MISSING_SECURE
+    title: Cookie is missing the Secure attribute
+    category: cookies
+    severity: medium
+    confidence: medium
+    rationale: Without Secure, the browser may send the cookie over plain HTTP. Severity depends on whether the cookie carries a session or credential, which is inferred from its name.
+    impact: A network attacker may capture the cookie on an insecure request.
+    recommendation: Set the Secure attribute on cookies served over HTTPS.
+    fixes:
+      django: |
+        SESSION_COOKIE_SECURE = True
+        CSRF_COOKIE_SECURE = True
+      express: 'res.cookie(name, value, { secure: true, httpOnly: true, sameSite: "lax" });'
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies
+      - https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+
+  - id: COOKIE_MISSING_HTTPONLY
+    title: Cookie is missing the HttpOnly attribute
+    category: cookies
+    severity: medium
+    confidence: medium
+    rationale: Without HttpOnly, client-side script can read the cookie. This is fine for cookies that scripts must read, so the finding is weighed by the likely purpose of the cookie.
+    impact: An XSS flaw could steal the cookie value.
+    recommendation: Set HttpOnly unless client-side script genuinely needs the value.
+    fixes:
+      django: 'SESSION_COOKIE_HTTPONLY = True  # default'
+      express: 'res.cookie(name, value, { httpOnly: true, secure: true, sameSite: "lax" });'
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies
+
+  - id: COOKIE_SAMESITE_MISSING
+    title: Cookie has no SameSite attribute
+    category: cookies
+    severity: info
+    confidence: medium
+    rationale: Modern browsers default to SameSite=Lax, but an explicit value documents intent and protects clients with other defaults.
+    impact: Cross-site request behaviour depends on the browser default.
+    recommendation: Set SameSite=Lax (or Strict where possible).
+    fixes:
+      django: 'SESSION_COOKIE_SAMESITE = "Lax"'
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie
+
+  - id: COOKIE_SAMESITE_NONE_INSECURE
+    title: SameSite=None cookie without Secure
+    category: cookies
+    severity: medium
+    confidence: high
+    rationale: Browsers reject SameSite=None cookies that are not also Secure.
+    impact: The cookie is dropped by browsers, which may break the application.
+    recommendation: Add Secure to every SameSite=None cookie.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie
+
+  - id: COOKIE_PREFIX_VIOLATION
+    title: Cookie prefix requirements are not met
+    category: cookies
+    severity: low
+    confidence: high
+    rationale: __Secure- cookies require Secure, and __Host- cookies additionally require Path=/ and no Domain attribute. Browsers reject cookies that break these rules.
+    impact: The cookie is rejected or the prefix gives a false sense of protection.
+    recommendation: Fix the attributes to match the prefix, or drop the prefix.
+    references:
+      - https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies
