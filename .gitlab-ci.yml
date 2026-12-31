@@ -1,0 +1,22 @@
+stages:
+  - test
+
+tests:
+  stage: test
+  image: python:3.12-slim
+  services:
+    - name: postgres:17-alpine
+      alias: postgres
+  variables:
+    POSTGRES_PASSWORD: test
+    SHA_TEST_DATABASE_URL: postgresql://postgres:test@postgres:5432/postgres
+    PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq openssl >/dev/null
+    - pip install -e ".[dev,server]"
+  script:
+    - ruff check .
+    - pytest
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'

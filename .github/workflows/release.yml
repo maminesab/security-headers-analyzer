@@ -1,0 +1,49 @@
+# Push a tag such as v0.3.0: all checks run, then a GitHub release with the packages is created.
+name: release
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: read
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  release:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write  # create the release
+      id-token: write  # sign the build provenance
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Take the release notes from the changelog
+        run: python scripts/release_notes.py "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+      - name: Build
+        run: |
+          pip install --require-hashes --only-binary=:all: -r build-requirements.lock
+          pip wheel --no-deps --no-build-isolation --wheel-dir dist .
+          python -m hatchling build --target sdist
+          (cd dist && sha256sum -- * > SHA256SUMS)
+      - name: Try the built package
+        run: |
+          python -m venv "$RUNNER_TEMP/try"
+          "$RUNNER_TEMP/try/bin/pip" install dist/*.whl
+          "$RUNNER_TEMP/try/bin/security-headers-analyzer" analyze tests/fixtures/good_headers.txt \
+            --url https://example.com
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag
+          --title "Security Headers Analyzer $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

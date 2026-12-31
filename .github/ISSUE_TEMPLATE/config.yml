@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/maminesab/security-headers-analyzer/security/advisories/new
+    about: Privately. Please do not open a public issue for it.
+  - name: Ask a question or discuss an idea
+    url: https://github.com/maminesab/security-headers-analyzer/discussions
+    about: Help, ideas and experiences belong in Discussions.

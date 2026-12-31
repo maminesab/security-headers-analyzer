@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest a check, an output format or another improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Which problem would this solve, and for whom?
+    validations: {required: true}
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What do you propose?
+    validations: {required: true}
+  - type: textarea
+    id: reference
+    attributes:
+      label: References
+      description: For a new check, link a specification or guide (RFC, W3C, MDN, OWASP) and say when it should not apply.
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: The idea stays read-only and sends no attack payloads (see the specification, section 13)
+          required: true
