@@ -5,6 +5,9 @@ commands or settings; the changelog says so.
 
 ## Unreleased
 
+### Documentation
+- The README explains how AI coding tools were used.
+
 ## 0.3.0
 
 First public release. It has a command line scanner with explained findings, and a self-hosted web
