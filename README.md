@@ -19,7 +19,7 @@ self-hosted web application with scheduled scans and history.
 **Contents:** [Features](#features) · [Quick start](#quick-start) · [Command line](#command-line) ·
 [Web application](#web-application) · [Checks](#checks) · [Report formats](#report-formats) ·
 [Architecture](#architecture) · [Limitations](#limitations) · [Roadmap](#roadmap) ·
-[Contributing](#contributing)
+[Use of AI](#use-of-ai) · [Contributing](#contributing)
 
 ## Features
 
@@ -219,6 +219,11 @@ Plans, not promises. Ideas are welcome in
 - **0.6** Ready-made GitHub Action and GitLab component, many targets in one run, a published comparison
   of the results with other tools
 - **1.0** Stable interfaces, documentation site, independent review
+
+## Use of AI
+
+Designed and developed with assistance from AI coding tools. Architecture, technical decisions, code
+review and validation performed by the author. The commits name the AI tool as co-author.
 
 ## Contributing
 
